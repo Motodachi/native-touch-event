@@ -99,7 +99,6 @@ export class NativeTouchEventWeb extends WebPlugin implements NativeTouchEventPl
    * Processes each touch and notifies Capacitor listeners.
    */
   private _handleTouchStart(event: TouchEvent): void {
-    console.log('NativeTouchWeb: Start detected', event);
     // For 'start' and 'move', `event.touches` contains all active touches.
     this._processTouches(event.touches, 'start', event.timeStamp);
   }
@@ -109,7 +108,6 @@ export class NativeTouchEventWeb extends WebPlugin implements NativeTouchEventPl
    * Processes each touch and notifies Capacitor listeners.
    */
   private _handleTouchMove(event: TouchEvent): void {
-    console.log('NativeTouchWeb: Move detected', event);
     this._processTouches(event.touches, 'move', event.timeStamp);
   }
 
@@ -118,7 +116,6 @@ export class NativeTouchEventWeb extends WebPlugin implements NativeTouchEventPl
    * Processes each touch that ended and notifies Capacitor listeners.
    */
   private _handleTouchEnd(event: TouchEvent): void {
-    console.log('NativeTouchWeb: End detected', event);
     // For 'end' and 'cancel', `event.changedTouches` contains only the touches that have changed state.
     this._processTouches(event.changedTouches, 'end', event.timeStamp);
   }
@@ -128,7 +125,6 @@ export class NativeTouchEventWeb extends WebPlugin implements NativeTouchEventPl
    * Processes each touch that was cancelled and notifies Capacitor listeners.
    */
   private _handleTouchCancel(event: TouchEvent): void {
-    console.log('NativeTouchWeb: Cancel detected', event);
     this._processTouches(event.changedTouches, 'cancel', event.timeStamp);
   }
 
