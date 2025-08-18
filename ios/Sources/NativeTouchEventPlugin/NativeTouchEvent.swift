@@ -60,7 +60,6 @@ import Capacitor
             gesture.cancelsTouchesInView = false
             gesture.delaysTouchesBegan = false
             gesture.delaysTouchesEnded = false
-            gesture.config = self.config  // Pass the configuration to the gesture recognizer
 
             // Add the gesture recognizer to the window
             targetWindow.addGestureRecognizer(gesture)
@@ -113,6 +112,14 @@ import Capacitor
     @objc private func handleGesture(_ gesture: TouchGestureRecognizer) {
         let location = gesture.location(in: gesture.view)
         let type = gesture.touchType
+
+        guard (type == "start" && self.config.listenToStart) ||
+              (type == "move" && self.config.listenToMove) ||
+              (type == "end" && self.config.listenToEnd) ||
+              (type == "cancel" && self.config.listenToCancel)
+        else {
+            return
+        }
         
         // Create a mock touch for our delegate
         let mockTouch = MockTouch(location: location, timestamp: gesture.timestamp)
