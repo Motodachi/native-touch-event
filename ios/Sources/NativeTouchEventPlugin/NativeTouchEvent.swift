@@ -3,163 +3,125 @@ import UIKit
 import Capacitor
 
 /**
- * Protocol for `TouchInterceptingView` to communicate raw `UITouch` events back
- * to its delegate (which will be `NativeTouchEvent`).
- */
-@objc public protocol TouchInterceptingViewDelegate: AnyObject {
-    func touchInterceptingView(_ view: TouchInterceptingView, didReceiveTouch touch: UITouch, ofType type: String)
-}
-
-/**
- * A private, transparent `UIView` subclass designed to be placed over a `UIWindow`.
- * It overrides standard touch handling methods (`touchesBegan`, `touchesMoved`, etc.)
- * to intercept all touch events occurring within its bounds.
- * Crucially, it calls `super` to ensure that touch events continue to propagate
- * down the responder chain to underlying views, allowing normal UI interaction.
- */
-@objc public class TouchInterceptingView: UIView {
-    
-    weak var touchDelegate: TouchInterceptingViewDelegate?
-    
-    // Override initializer to ensure basic setup
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        self.commonInit()
-    }
-    
-    required init?(coder: NSCoder) {
-        super.init(coder: coder)
-        self.commonInit()
-    }
-    
-    private func commonInit() {
-        self.backgroundColor = .clear
-        self.isUserInteractionEnabled = true
-    }
-
-    override public func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        super.touchesBegan(touches, with: event)
-        for touch in touches {
-            touchDelegate?.touchInterceptingView(self, didReceiveTouch: touch, ofType: "start")
-        }
-    }
-
-    override public func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        super.touchesMoved(touches, with: event)
-        for touch in touches {
-            touchDelegate?.touchInterceptingView(self, didReceiveTouch: touch, ofType: "move")
-        }
-    }
-
-    override public func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        super.touchesEnded(touches, with: event)
-        for touch in touches {
-            touchDelegate?.touchInterceptingView(self, didReceiveTouch: touch, ofType: "end")
-        }
-    }
-
-    override public func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        super.touchesCancelled(touches, with: event)
-        for touch in touches {
-            touchDelegate?.touchInterceptingView(self, didReceiveTouch: touch, ofType: "cancel")
-        }
-    }
-}
-
-/**
  * The core implementation for Native Touch Event on iOS.
- * This class manages a `TouchInterceptingView` to capture native touch events,
- * converts them into a standardized format, and dispatches them to its delegate.
+ * This class manages touch event monitoring by adding gesture recognizers
+ * directly to the window to capture native touch events without interfering
+ * with UI interaction.
  */
 @objc public class NativeTouchEvent: NSObject {
 
     weak var delegate: NativeTouchEventDelegate?
-    private var observerView: TouchInterceptingView?
     private var targetWindow: UIWindow?
+    private var gestureRecognizer: TouchGestureRecognizer?
+    private var config: TouchEventConfig = TouchEventConfig()
 
     deinit {
-        // Ensure observer is detached when manager is deallocated
-        detachObserver()
-        CAPLog.print("NativeTouchEvent (Implementation): Deallocated.")
+        // Ensure gesture recognizer is removed when manager is deallocated
+        removeGestureRecognizer()
     }
 
     /**
      * Enables native touch event observation.
-     * This method attempts to find the application's key window and attach
-     * a `TouchInterceptingView` to it.
+     * This method adds a gesture recognizer directly to the provided window.
      */
-    @objc public func enable(completion: @escaping (String?) -> Void) {
-        CAPLog.print("NativeTouchEvent (Implementation): `enable()` called. Attempting to start touch observation...")
+    @objc public func enable(window: UIWindow?, config: TouchEventConfig? = nil, completion: @escaping (String?) -> Void) {
+        // Store the configuration
+        if let config = config {
+            self.config = config
+        }
         
         // Ensure this operation is performed on the main thread as it involves UI
         DispatchQueue.main.async { [weak self] in
             guard let self = self else {
+                CAPLog.print("NativeTouchEvent (Implementation): Self is nil during enable")
                 completion("Self is nil during enable")
                 return
             }
             
-            // Check if observer is already attached
-            if self.observerView != nil {
-                completion("Observer already attached")
+            // Check if gesture recognizer is already attached
+            if self.gestureRecognizer != nil {
+                CAPLog.print("NativeTouchEvent (Implementation): Gesture recognizer already attached")
+                completion("Gesture recognizer already attached")
                 return
             }
 
-            // Find the key window to attach the observer view
-            guard let window = UIApplication.shared.windows.first(where: { $0.isKeyWindow }) else {
-                completion("Could not find key window to attach observer")
+            // Use the provided window
+            guard let targetWindow = window else {
+                CAPLog.print("NativeTouchEvent (Implementation): No window provided")
+                completion("No window provided")
                 return
             }
 
-            self.targetWindow = window
+            self.targetWindow = targetWindow
+            
+            // Create and configure the gesture recognizer
+            let gesture = TouchGestureRecognizer(target: self, action: #selector(handleGesture(_:)))
+            gesture.delegate = self
+            gesture.cancelsTouchesInView = false
+            gesture.delaysTouchesBegan = false
+            gesture.delaysTouchesEnded = false
+            gesture.config = self.config  // Pass the configuration to the gesture recognizer
 
-            // Create and configure the intercepting view
-            let view = TouchInterceptingView(frame: window.bounds)
-            view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            view.touchDelegate = self
+            // Add the gesture recognizer to the window
+            targetWindow.addGestureRecognizer(gesture)
+            self.gestureRecognizer = gesture
 
-            // Add the view to the window.
-            // It's important to add it on top so it receives touches first,
-            // but `super.touches...` ensures propagation.
-            window.addSubview(view)
+            CAPLog.print("NativeTouchEvent (Implementation): Enabled with config - start: \(self.config.listenToStart), move: \(self.config.listenToMove), end: \(self.config.listenToEnd), cancel: \(self.config.listenToCancel)")
 
-            self.observerView = view
-            CAPLog.print("NativeTouchEvent (Implementation): Successfully attached touch observer to key window.")
             completion(nil)
         }
     }
 
     /**
      * Disables native touch event observation.
-     * This method removes the `TouchInterceptingView` from its superview.
+     * This method removes the gesture recognizer from the window.
      */
     @objc public func disable(completion: @escaping (String?) -> Void) {
-        CAPLog.print("NativeTouchEvent (Implementation): `disable()` called. Attempting to stop touch observation...")
-        
         // Ensure this operation is performed on the main thread as it involves UI
         DispatchQueue.main.async { [weak self] in
             guard let self = self else {
+                CAPLog.print("NativeTouchEvent (Implementation): Self is nil during disable")
                 completion("Self is nil during disable")
                 return
             }
             
-            self.detachObserver() // Call internal detach method
-            CAPLog.print("NativeTouchEvent (Implementation): Successfully detached touch observer.")
+            self.removeGestureRecognizer()
+            
+            CAPLog.print("NativeTouchEvent (Implementation): Disabled")
+            
             completion(nil)
         }
     }
     
     /**
-     * Detaches the `TouchInterceptingView` from the window and releases its references.
+     * Removes the gesture recognizer from the window and releases its references.
      */
-    @objc private func detachObserver() {
-        guard let view = observerView else {
-            CAPLog.print("NativeTouchEvent (Implementation): No observer view to detach.")
+    @objc private func removeGestureRecognizer() {
+        guard let gesture = gestureRecognizer, let window = targetWindow else {
+            CAPLog.print("NativeTouchEvent (Implementation): No gesture recognizer to remove.")
             return
         }
 
-        view.removeFromSuperview()
-        self.observerView = nil
+        window.removeGestureRecognizer(gesture)
+        self.gestureRecognizer = nil
         self.targetWindow = nil
+    }
+    
+    /**
+     * Handles gesture events from the gesture recognizer.
+     */
+    @objc private func handleGesture(_ gesture: TouchGestureRecognizer) {
+        let location = gesture.location(in: gesture.view)
+        let type = gesture.touchType
+        
+        // Create a mock touch for our delegate
+        let mockTouch = MockTouch(location: location, timestamp: gesture.timestamp)
+        
+        // Convert the mock touch into our standardized data format
+        let eventData = convertToNativeTouchEventData(touch: mockTouch, type: type)
+        
+        // Pass the standardized data to the NativeTouchPlugin via the delegate
+        delegate?.nativeTouchEvent(self, didReceiveTouchEvent: eventData)
     }
 
     /**
@@ -215,16 +177,12 @@ import Capacitor
     }
 }
 
-/**
- * Extends `NativeTouchEvent` to conform to `TouchInterceptingViewDelegate`,
- * allowing it to receive raw `UITouch` events from the `TouchInterceptingView`.
- */
-extension NativeTouchEvent: TouchInterceptingViewDelegate {
-    @objc public func touchInterceptingView(_ view: TouchInterceptingView, didReceiveTouch touch: UITouch, ofType type: String) {
-        // Convert the raw UITouch into our standardized data format
-        let eventData = convertToNativeTouchEventData(touch: touch, type: type)
-        
-        // Pass the standardized data to the NativeTouchPlugin via the delegate
-        delegate?.nativeTouchEvent(self, didReceiveTouchEvent: eventData)
+extension NativeTouchEvent: UIGestureRecognizerDelegate {
+    public func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        return true
+    }
+    
+    public func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        return true
     }
 }

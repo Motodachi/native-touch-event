@@ -1,6 +1,6 @@
 import { WebPlugin } from '@capacitor/core';
 
-import type { NativeTouchEventPlugin, NativeTouchEventData } from './definitions';
+import type { NativeTouchEventPlugin, NativeTouchEventData, TouchEventConfig } from './definitions';
 
 export class NativeTouchEventWeb extends WebPlugin implements NativeTouchEventPlugin {
   private _isListening = false;
@@ -8,6 +8,12 @@ export class NativeTouchEventWeb extends WebPlugin implements NativeTouchEventPl
   private _touchMoveListener: ((this: Window, ev: TouchEvent) => any) | null = null;
   private _touchEndListener: ((this: Window, ev: TouchEvent) => any) | null = null;
   private _touchCancelListener: ((this: Window, ev: TouchEvent) => any) | null = null;
+  private _config: TouchEventConfig = {
+    listenToStart: true,
+    listenToMove: true,
+    listenToEnd: true,
+    listenToCancel: true
+  };
 
   constructor() {
     super();
@@ -17,11 +23,18 @@ export class NativeTouchEventWeb extends WebPlugin implements NativeTouchEventPl
    * Enables the plugin to start listening for and emitting native-like touch events
    * on the web using standard browser TouchEvents.
    */
-  async enable(): Promise<void> {
+  async enable(options?: { config: TouchEventConfig }): Promise<void> {
     if (this._isListening) {
       console.log('NativeTouchWeb: Already listening for touch events.');
       return;
     }
+
+    this._config = options?.config ?? {
+      listenToStart: true,
+      listenToMove: true,
+      listenToEnd: true,
+      listenToCancel: true
+    };
 
     // Bind event handlers to maintain 'this' context
     this._touchStartListener = this._handleTouchStart.bind(this);
@@ -31,10 +44,18 @@ export class NativeTouchEventWeb extends WebPlugin implements NativeTouchEventPl
 
     // Add event listeners to the window. Using { passive: true } for performance,
     // indicating that the listener won't call preventDefault().
-    window.addEventListener('touchstart', this._touchStartListener, { passive: true });
-    window.addEventListener('touchmove', this._touchMoveListener, { passive: true });
-    window.addEventListener('touchend', this._touchEndListener, { passive: true });
-    window.addEventListener('touchcancel', this._touchCancelListener, { passive: true });
+    if (this._config.listenToStart) {
+      window.addEventListener('touchstart', this._touchStartListener, { passive: true });
+    }
+    if (this._config.listenToMove) {
+      window.addEventListener('touchmove', this._touchMoveListener, { passive: true });
+    }
+    if (this._config.listenToEnd) {
+      window.addEventListener('touchend', this._touchEndListener, { passive: true });
+    }
+    if (this._config.listenToCancel) {
+      window.addEventListener('touchcancel', this._touchCancelListener, { passive: true });
+    }
 
     this._isListening = true;
     console.log('NativeTouchWeb: Enabled touch event listening.');

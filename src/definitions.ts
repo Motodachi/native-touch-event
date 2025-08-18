@@ -2,6 +2,34 @@ import type { PluginListenerHandle } from '@capacitor/core';
 
 /**
  * @public
+ * Configuration options for touch event monitoring.
+ * Allows you to specify which types of touch events to listen for.
+ */
+export interface TouchEventConfig {
+  /**
+   * Whether to listen for touch start events.
+   * Default: true
+   */
+  listenToStart?: boolean;
+  /**
+   * Whether to listen for touch move events.
+   * Default: true
+   */
+  listenToMove?: boolean;
+  /**
+   * Whether to listen for touch end events.
+   * Default: true
+   */
+  listenToEnd?: boolean;
+  /**
+   * Whether to listen for touch cancel events.
+   * Default: true
+   */
+  listenToCancel?: boolean;
+}
+
+/**
+ * @public
  * Represents the data associated with a native touch event.
  * This structure aims to provide common touch properties across platforms.
  */
@@ -72,9 +100,11 @@ export interface NativeTouchEventPlugin {
   /**
    * Enables the plugin to start listening for and emitting native touch events.
    * Call this when you want to begin receiving touch events.
+   * 
+   * @param options Configuration to specify which touch events to listen for. If not provided, all touch events will be listened for by default.
    * @since 1.0.0
    */
-  enable(): Promise<void>;
+  enable(options?: { config: TouchEventConfig }): Promise<void>;
 
   /**
    * Disables the plugin from listening for and emitting native touch events.

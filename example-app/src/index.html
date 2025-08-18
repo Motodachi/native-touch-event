@@ -8,16 +8,86 @@
       content="viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no"
     />
     <meta name="format-detection" content="telephone=no" />
+    <style>
+      body { font-family: Arial, sans-serif; padding: 20px; }
+      button { 
+        display: block; 
+        margin: 10px 0; 
+        padding: 15px; 
+        font-size: 16px; 
+        background: #007AFF; 
+        color: white; 
+        border: none; 
+        border-radius: 8px; 
+        cursor: pointer; 
+      }
+      button:hover { background: #0056CC; }
+      .status { 
+        margin: 20px 0; 
+        padding: 15px; 
+        background: #f0f0f0; 
+        border-radius: 8px; 
+        font-family: monospace; 
+      }
+      .log { 
+        max-height: 300px; 
+        overflow-y: auto; 
+        background: #000; 
+        color: #0f0; 
+        padding: 10px; 
+        border-radius: 8px; 
+        font-family: monospace; 
+        font-size: 12px; 
+      }
+    </style>
   </head>
   <body>
     <main>
-      <h1>Capacitor Test Plugin Project</h1>
-      <button onclick="enable()">Enable!</button>
-      <button onclick="disable()">Disable!</button>
-      <button onclick="addListener()">Add!</button>
-      <button onclick="removeAllListeners()">Remove!</button>
+      <h1>Native Touch Event Plugin Test</h1>
+      
+      <div class="status">
+        <strong>Status:</strong> <span id="status">Ready</span>
+      </div>
+      
+      <button onclick="enable()">Enable Touch Detection</button>
+      <button onclick="enableStartOnly()">Enable (Start Only)</button>
+      <button onclick="enableCustom()">Enable (Custom Config)</button>
+      <button onclick="disable()">Disable Touch Detection</button>
+      <button onclick="addListener()">Add Touch Listener</button>
+      <button onclick="removeAllListeners()">Remove All Listeners</button>
+      <button onclick="clearLog()">Clear Log</button>
+      
+      <div class="status">
+        <strong>Touch Events Log:</strong>
+      </div>
+      <div id="log" class="log"></div>
     </main>
 
     <script src="./js/example.js" type="module"></script>
+    <script>
+      // Add logging function
+      window.log = function(message) {
+        const logDiv = document.getElementById('log');
+        const timestamp = new Date().toLocaleTimeString();
+        logDiv.innerHTML += `[${timestamp}] ${message}\n`;
+        logDiv.scrollTop = logDiv.scrollHeight;
+        console.log(message);
+      };
+      
+      // Update status
+      window.updateStatus = function(status) {
+        document.getElementById('status').textContent = status;
+      };
+      
+      // Clear log
+      window.clearLog = function() {
+        document.getElementById('log').innerHTML = '';
+        log('Log cleared');
+      };
+      
+      // Log when page loads
+      log('Page loaded - Native Touch Event Plugin Test');
+      log('Click "Enable Touch Detection" to start');
+    </script>
   </body>
 </html>

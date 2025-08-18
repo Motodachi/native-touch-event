@@ -2,66 +2,6 @@ import Foundation
 import Capacitor
 
 /**
- * @public
- * Represents the data associated with a native touch event.
- * This Swift class mirrors the `NativeTouchEventData` interface defined
- * in the plugin's `definition.ts` file, ensuring type consistency
- * between native and JavaScript layers.
- */
-@objc(NativeTouchEventData)
-public class NativeTouchEventData: NSObject {
-    @objc public var x: CGFloat
-    @objc public var y: CGFloat
-    @objc public var type: String
-    @objc public var timestamp: TimeInterval
-    @objc public var id: Int
-    @objc public var pressure: NSNumber?
-    @objc public var radiusX: NSNumber?
-    @objc public var radiusY: NSNumber?
-    @objc public var rotationAngle: NSNumber?
-    @objc public var force: NSNumber?
-
-    /**
-     * Initializes a new NativeTouchEventData object.
-     *
-     * @param x The X-coordinate of the touch event.
-     * @param y The Y-coordinate of the touch event.
-     * @param type The type of touch event (e.g., "start", "move", "end", "cancel").
-     * @param timestamp The timestamp of the event in milliseconds.
-     * @param id A unique identifier for the touch point.
-     * @param pressure The pressure applied for the touch (optional).
-     * @param radiusX The radius of the touch area along the X-axis (optional).
-     * @param radiusY The radius of the touch area along the Y-axis (optional).
-     * @param rotationAngle The rotation angle of the touch ellipse (optional).
-     * @param force The normalized force of the touch (optional).
-     */
-    @objc public init(x: CGFloat, y: CGFloat, type: String, timestamp: TimeInterval, id: Int,
-                      pressure: NSNumber? = nil, radiusX: NSNumber? = nil, radiusY: NSNumber? = nil,
-                      rotationAngle: NSNumber? = nil, force: NSNumber? = nil) {
-        self.x = x
-        self.y = y
-        self.type = type
-        self.timestamp = timestamp
-        self.id = id
-        self.pressure = pressure
-        self.radiusX = radiusX
-        self.radiusY = radiusY
-        self.rotationAngle = rotationAngle
-        self.force = force
-        super.init() 
-    }
-}
-
-/**
- * Defines the contract for the `NativeTouchEvent` implementation to communicate
- * detected touch events back to the `NativeTouchEventPlugin`.
- * The plugin will then use this data to `notifyListeners` to the JavaScript side.
- */
-@objc public protocol NativeTouchEventDelegate: AnyObject {
-    func nativeTouchEvent(_ nativeTouchEvent: NativeTouchEvent, didReceiveTouchEvent eventData: NativeTouchEventData)
-}
-
-/**
  * Please read the Capacitor iOS Plugin Development Guide
  * here: https://capacitorjs.com/docs/plugins/ios
  */
@@ -83,22 +23,55 @@ public class NativeTouchEventPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func enable(_ call: CAPPluginCall) {
-        CAPLog.print("NativeTouchEventPlugin: `enable` command received from JS.")
-        implementation?.enable(completion: { error in
-            if let error = error {
-                CAPLog.print("NativeTouchEventPlugin (Implementation):", error)
-                call.reject(error)
+        let configData = call.getObject("config") ?? [:]
+        
+        let listenToStart = configData["listenToStart"] as? Bool ?? true
+        let listenToMove = configData["listenToMove"] as? Bool ?? true
+        let listenToEnd = configData["listenToEnd"] as? Bool ?? true
+        let listenToCancel = configData["listenToCancel"] as? Bool ?? true
+        
+        let config = TouchEventConfig(
+            listenToStart: listenToStart,
+            listenToMove: listenToMove,
+            listenToEnd: listenToEnd,
+            listenToCancel: listenToCancel
+        )
+        
+        guard let impl = implementation else {
+            CAPLog.print("NativeTouchEventPlugin: Implementation is nil, cannot enable")
+            call.reject("Plugin implementation not initialized")
+            return
+        }
+        
+        DispatchQueue.main.async {
+            guard let bridge = self.bridge, let webView = bridge.webView, let window = webView.window else {
+                CAPLog.print("NativeTouchEventPlugin: Could not get bridge window")
+                call.reject("Could not get bridge window")
                 return
             }
-            call.resolve()
-        })
+            
+            impl.enable(window: window, config: config, completion: { error in
+                if let error = error {
+                    CAPLog.print("NativeTouchEventPlugin (Implementation): Error enabling - \(error)")
+                    call.reject(error)
+                    return
+                }
+                CAPLog.print("NativeTouchEventPlugin: Successfully enabled touch detection")
+                call.resolve()
+            })
+        }
     }
 
     @objc func disable(_ call: CAPPluginCall) {
-        CAPLog.print("NativeTouchEventPlugin: `disable` command received from JS.")
-        implementation?.disable(completion: { error in
+        guard let impl = implementation else {
+            CAPLog.print("NativeTouchEventPlugin: Implementation is nil, cannot disable")
+            call.reject("Plugin implementation not initialized")
+            return
+        }
+
+        impl.disable(completion: { error in
             if let error = error {
-                CAPLog.print("NativeTouchEventPlugin (Implementation):", error)
+                CAPLog.print("NativeTouchEventPlugin (Implementation): Error disabling - \(error)")
                 call.reject(error)
                 return
             }
@@ -131,6 +104,5 @@ extension NativeTouchEventPlugin: NativeTouchEventDelegate {
         // Emit the 'touch' event to all registered JavaScript listeners
         // The event name 'touch' must match what `addListener` expects in JS.
         self.notifyListeners("touch", data: jsData)
-        CAPLog.print("NativeTouchEventPlugin: Emitted 'touch' event to JS.")
     }
 }

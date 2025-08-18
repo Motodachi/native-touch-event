@@ -5,6 +5,7 @@
   "plugins": {
     "SplashScreen": {
       "launchAutoHide": false
-    }
+    },
+    "NativeTouchEvent": {}
   }
 }

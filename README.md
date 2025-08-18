@@ -2,6 +2,8 @@
 
 Capacitor plugin to listen for touch events on the native layer
 
+Currently only Web and iOS are implemented.
+
 ## Install
 
 ```bash
@@ -13,7 +15,7 @@ npx cap sync
 
 <docgen-index>
 
-* [`enable()`](#enable)
+* [`enable(...)`](#enable)
 * [`disable()`](#disable)
 * [`addListener('touch', ...)`](#addlistenertouch-)
 * [`removeAllListeners()`](#removealllisteners)
@@ -25,14 +27,18 @@ npx cap sync
 <docgen-api>
 <!--Update the source file JSDoc comments and rerun docgen to update the docs below-->
 
-### enable()
+### enable(...)
 
 ```typescript
-enable() => Promise<void>
+enable(options?: { config: TouchEventConfig; } | undefined) => Promise<void>
 ```
 
 Enables the plugin to start listening for and emitting native touch events.
 Call this when you want to begin receiving touch events.
+
+| Param         | Type                                                                       | Description                                                                                                                   |
+| ------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **`options`** | <code>{ config: <a href="#toucheventconfig">TouchEventConfig</a>; }</code> | Configuration to specify which touch events to listen for. If not provided, all touch events will be listened for by default. |
 
 **Since:** 1.0.0
 
@@ -88,6 +94,16 @@ Useful for cleanup, for example, when a component unmounts.
 
 
 ### Interfaces
+
+
+#### TouchEventConfig
+
+| Prop                 | Type                 | Description                                              |
+| -------------------- | -------------------- | -------------------------------------------------------- |
+| **`listenToStart`**  | <code>boolean</code> | Whether to listen for touch start events. Default: true  |
+| **`listenToMove`**   | <code>boolean</code> | Whether to listen for touch move events. Default: true   |
+| **`listenToEnd`**    | <code>boolean</code> | Whether to listen for touch end events. Default: true    |
+| **`listenToCancel`** | <code>boolean</code> | Whether to listen for touch cancel events. Default: true |
 
 
 #### PluginListenerHandle
